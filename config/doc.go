@@ -329,6 +329,19 @@ See https://pkg.go.dev/github.com/mjl-/sconf for details.
 				# technique for Delta Chat. (optional)
 				EnabledOnHTTPS: false
 
+			# ManageSieve (RFC 5804) for managing per-user Sieve filtering scripts. Starts out
+			# in plain text, can be upgraded to TLS with the STARTTLS command. Only useful
+			# when Sieve filtering is enabled (see Sieve in domains.conf). (optional)
+			ManageSieve:
+				Enabled: false
+
+				# Default 4190. (optional)
+				Port: 0
+
+				# Do not require STARTTLS before authentication. Since users must login, this
+				# means passwords may be sent without encryption. Not recommended. (optional)
+				NoRequireSTARTTLS: false
+
 			# Account web interface, for email users wanting to change their accounts, e.g.
 			# set new password, set new delivery rulesets. Default path is /. (optional)
 			AccountHTTP:
@@ -785,6 +798,88 @@ See https://pkg.go.dev/github.com/mjl-/sconf for details.
 	# (optional)
 	QuotaMessageSize: 0
 
+	# Server-wide default policy for Sieve filtering. Can be overridden per-domain and
+	# per-account. If unset, Sieve is disabled by default. (optional)
+	Sieve:
+
+		# If set, Sieve filtering is enabled (or disabled) at this scope. If unset, the
+		# next higher scope decides; if no scope sets it, Sieve is disabled. (optional)
+		Enabled: false
+
+		# Maximum size in bytes of a single Sieve script. Default 32KB. (optional)
+		MaxScriptSize: 0
+
+		# Maximum number of scripts an account can have. Default 16. (optional)
+		MaxScripts: 0
+
+		# Maximum total size in bytes of all scripts for an account. Default 256KB.
+		# (optional)
+		MaxTotalScriptSize: 0
+
+		# Maximum time a single Sieve script may run on one message. Default 10s.
+		# (optional)
+		ExecutionTimeout: 0s
+
+		# Maximum number of redirect actions per script execution. Default 4. (optional)
+		MaxRedirects: 0
+
+		# If set, fileinto to a non-existent mailbox creates the mailbox. Default true.
+		# (optional)
+		AutoCreateMailboxes: false
+
+		# If set, execute the ManageSieve active script on incoming SMTP delivery. Default
+		# true. (optional)
+		RunOnDelivery: false
+
+		# If set, execute Sieve scripts selected by IMAP METADATA
+		# (/shared/imapsieve/script) on IMAP events (RFC 6785 IMAPSIEVE). Scripts are
+		# uploaded with ManageSieve; SETACTIVE is not used for IMAPSIEVE selection.
+		# Default false. (optional)
+		RunOnIMAPEvents: false
+
+		# Behaviour when Sieve fails at runtime during delivery: 'tempfail' (return
+		# temporary SMTP error, the default) or 'keep' (deliver to the default mailbox).
+		# (optional)
+		FailureMode:
+
+	# Sender Rewriting Scheme. When forwarding a message to a third party (e.g. via a
+	# Sieve redirect), the envelope sender is rewritten to a local address at the
+	# configured domain so SPF passes on the forwarding hop, and bounces are decoded
+	# and relayed back to the original sender. Only the SMTP envelope is rewritten;
+	# message headers (including From) are left intact, so DKIM/DMARC of the original
+	# message are unaffected. If unset, SRS is disabled and forwarded messages keep
+	# the original envelope sender. (optional)
+	SRS:
+
+		# If true, rewrite the envelope sender of forwarded messages using SRS, and
+		# accept/relay bounces to SRS addresses at Domain.
+		Enabled: false
+
+		# File containing the HMAC secret used to sign and verify rewritten addresses.
+		# Keep this stable: rotating it invalidates outstanding rewritten senders, so
+		# in-flight bounces can no longer be decoded. Must be the same across any mox
+		# instances sharing the SRS Domain.
+		SecretFile:
+
+		# Domain that rewritten envelope senders are anchored at, e.g. the mail hostname.
+		# It must publish an SPF record authorising this server and have DKIM configured
+		# so forwarded mail is signed. If empty, the global hostname is used. (optional)
+		Domain:
+
+		# How long a rewritten sender remains valid for bounce reversal. Bounces to older
+		# SRS addresses are rejected. Default 21 days. (optional)
+		MaxAge: 0s
+
+	# Envelope MAIL FROM strategy for Sieve redirect/forwarding. Empty means use SRS
+	# (the default behaviour). 'recipient' means use the local address the message was
+	# delivered to as the envelope sender (traceable, and required to be a registered
+	# sender when relaying via an authenticated smarthost such as Azure Communication
+	# Services). Any other non-empty value is parsed as a fixed envelope address to
+	# use for all forwards. The null sender (bounces being forwarded) is always
+	# preserved. Only the SMTP envelope is affected; the message From header and DKIM
+	# signatures are left intact. (optional)
+	ForwardEnvelope:
+
 # domains.conf
 
 	# NOTE: This config file is in 'sconf' format. Indent with tabs. Comments must be
@@ -1029,6 +1124,49 @@ See https://pkg.go.dev/github.com/mjl-/sconf for details.
 					# If true, members are allowed to send messages with this alias address in the
 					# message From header. (optional)
 					AllowMsgFrom: false
+
+			# Domain-level Sieve policy that overrides the server default. (optional)
+			Sieve:
+
+				# If set, Sieve filtering is enabled (or disabled) at this scope. If unset, the
+				# next higher scope decides; if no scope sets it, Sieve is disabled. (optional)
+				Enabled: false
+
+				# Maximum size in bytes of a single Sieve script. Default 32KB. (optional)
+				MaxScriptSize: 0
+
+				# Maximum number of scripts an account can have. Default 16. (optional)
+				MaxScripts: 0
+
+				# Maximum total size in bytes of all scripts for an account. Default 256KB.
+				# (optional)
+				MaxTotalScriptSize: 0
+
+				# Maximum time a single Sieve script may run on one message. Default 10s.
+				# (optional)
+				ExecutionTimeout: 0s
+
+				# Maximum number of redirect actions per script execution. Default 4. (optional)
+				MaxRedirects: 0
+
+				# If set, fileinto to a non-existent mailbox creates the mailbox. Default true.
+				# (optional)
+				AutoCreateMailboxes: false
+
+				# If set, execute the ManageSieve active script on incoming SMTP delivery. Default
+				# true. (optional)
+				RunOnDelivery: false
+
+				# If set, execute Sieve scripts selected by IMAP METADATA
+				# (/shared/imapsieve/script) on IMAP events (RFC 6785 IMAPSIEVE). Scripts are
+				# uploaded with ManageSieve; SETACTIVE is not used for IMAPSIEVE selection.
+				# Default false. (optional)
+				RunOnIMAPEvents: false
+
+				# Behaviour when Sieve fails at runtime during delivery: 'tempfail' (return
+				# temporary SMTP error, the default) or 'keep' (deliver to the default mailbox).
+				# (optional)
+				FailureMode:
 
 	# Accounts represent mox users, each with a password and email address(es) to
 	# which email can be delivered (possibly at different domains). Each account has
@@ -1373,6 +1511,49 @@ See https://pkg.go.dev/github.com/mjl-/sconf for details.
 					MinimumAttempts: 0
 					Transport:
 
+			# Account-level Sieve policy. Overrides the domain and server defaults. (optional)
+			Sieve:
+
+				# If set, Sieve filtering is enabled (or disabled) at this scope. If unset, the
+				# next higher scope decides; if no scope sets it, Sieve is disabled. (optional)
+				Enabled: false
+
+				# Maximum size in bytes of a single Sieve script. Default 32KB. (optional)
+				MaxScriptSize: 0
+
+				# Maximum number of scripts an account can have. Default 16. (optional)
+				MaxScripts: 0
+
+				# Maximum total size in bytes of all scripts for an account. Default 256KB.
+				# (optional)
+				MaxTotalScriptSize: 0
+
+				# Maximum time a single Sieve script may run on one message. Default 10s.
+				# (optional)
+				ExecutionTimeout: 0s
+
+				# Maximum number of redirect actions per script execution. Default 4. (optional)
+				MaxRedirects: 0
+
+				# If set, fileinto to a non-existent mailbox creates the mailbox. Default true.
+				# (optional)
+				AutoCreateMailboxes: false
+
+				# If set, execute the ManageSieve active script on incoming SMTP delivery. Default
+				# true. (optional)
+				RunOnDelivery: false
+
+				# If set, execute Sieve scripts selected by IMAP METADATA
+				# (/shared/imapsieve/script) on IMAP events (RFC 6785 IMAPSIEVE). Scripts are
+				# uploaded with ManageSieve; SETACTIVE is not used for IMAPSIEVE selection.
+				# Default false. (optional)
+				RunOnIMAPEvents: false
+
+				# Behaviour when Sieve fails at runtime during delivery: 'tempfail' (return
+				# temporary SMTP error, the default) or 'keep' (deliver to the default mailbox).
+				# (optional)
+				FailureMode:
+
 	# Redirect all requests from domain (key) to domain (value). Always redirects to
 	# HTTPS. For plain HTTP redirects, use a WebHandler with a WebRedirect. (optional)
 	WebDomainRedirects:
@@ -1674,6 +1855,58 @@ config example <name>". Below are all examples included in mox.
 	Routes:
 		-
 			Transport: Example
+
+# Example srs
+
+	# Snippet for mox.conf, enabling SRS (Sender Rewriting Scheme).
+	#
+	# SRS is used when mox forwards a message to a third party, e.g. through a Sieve
+	# "redirect" action. Without SRS, the forwarded message keeps the original
+	# envelope sender, so the receiving server's SPF check fails (mox's IP is not in
+	# the original sender domain's SPF record). With SRS, mox rewrites the envelope
+	# sender to a local address at the SRS domain (which lists mox in its SPF record),
+	# and decodes bounces (DSNs) back to the original sender. Only the SMTP envelope
+	# is rewritten; the message's From header and DKIM signatures are untouched, so
+	# DMARC of the original message is unaffected.
+	#
+	# Operator prerequisites:
+	#   - The SRS Domain must publish an SPF record authorising this host to send,
+	#     so the forwarding hop passes SPF at the destination. For example, if mox
+	#     also sends for the domain directly:
+	#       mail.mox.example.  TXT  "v=spf1 a mx -all"
+	#     or to authorise just this host's address:
+	#       mail.mox.example.  TXT  "v=spf1 a:mail.mox.example -all"
+	#   - The SRS Domain should have DKIM configured (see the domain's DKIM settings)
+	#     so forwarded mail carries a valid signature from the forwarding host. Note
+	#     SRS does not touch the original message's From/DKIM; this DKIM is the
+	#     forwarding host's own signature, which helps at destinations doing ARC or
+	#     strict alignment on the envelope.
+	#   - Set a correct PTR/reverse-DNS record for this host's sending IP; many
+	#     destinations check it for forwarded mail.
+	#   - Senders already at a domain this server hosts are NOT rewritten: our own
+	#     SPF authorises us for them, so their bounces flow back natively. SRS only
+	#     rewrites foreign senders (the same behaviour as postsrsd).
+	#   - Create the secret file with a long random value, readable by mox, e.g.:
+	#       head -c 32 /dev/urandom | base64 > /path/to/srs-secret
+	#     Keep it stable: rotating it invalidates outstanding rewritten senders, so
+	#     in-flight bounces can no longer be decoded.
+
+	SRS:
+		# Rewrite forwarded envelope senders and accept/relay bounces at Domain.
+		Enabled: true
+
+		# File with the HMAC secret used to sign and verify rewritten addresses.
+		# Relative paths are interpreted from the directory of mox.conf.
+		SecretFile: srs-secret
+
+		# Domain rewritten senders are anchored at. Should be a domain (or subdomain)
+		# whose SPF record authorises this host and which has DKIM configured. If
+		# empty, the global hostname is used. (optional)
+		Domain: mail.mox.example
+
+		# How long a rewritten sender stays valid for bounce reversal; bounces to older
+		# SRS addresses are rejected. Default 21 days. (optional)
+		MaxAge: 504h0m0s
 */
 package config
 
