@@ -3,6 +3,7 @@ module github.com/mjl-/mox
 go 1.26.0
 
 require (
+	github.com/hilli/sieve-go v0.0.0-20260618152839-cc747295995c
 	github.com/mjl-/adns v0.0.0-20260809141028-22f885debe71
 	github.com/mjl-/autocert v0.0.0-20260807073006-86291c3fc55e
 	github.com/mjl-/bstore v0.0.11

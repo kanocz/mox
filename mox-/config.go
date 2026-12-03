@@ -276,6 +276,26 @@ func (c *Config) Account(name string) (acc config.Account, ok bool) {
 	return
 }
 
+// SievePolicy returns the server, domain (if domain non-zero) and account
+// (if accountName non-empty) Sieve policy pointers, for inheritance resolution
+// by callers (e.g. sievefilter.Resolve). The returned pointers may be nil.
+func (c *Config) SievePolicy(accountName string, domain dns.Domain) (server, dom, acc *config.Sieve) {
+	c.withDynamicLock(func() {
+		server = c.Static.Sieve
+		if !domain.IsZero() {
+			if d, ok := c.Dynamic.Domains[domain.Name()]; ok {
+				dom = d.Sieve
+			}
+		}
+		if accountName != "" {
+			if a, ok := c.Dynamic.Accounts[accountName]; ok {
+				acc = a.Sieve
+			}
+		}
+	})
+	return
+}
+
 func (c *Config) AccountDestination(addr string) (accDest AccountDestination, alias *config.Alias, ok bool) {
 	c.withDynamicLock(func() {
 		accDest, ok = c.AccountDestinationsLocked[addr]
@@ -616,6 +636,29 @@ func PrepareStaticConfig(ctx context.Context, log mlog.Log, configFile string, c
 		addErrorf("hostname must be in unicode form %q instead of %q", hostname.Name(), c.Hostname)
 	}
 	c.HostnameDomain = hostname
+
+	if c.SRS != nil && c.SRS.Enabled {
+		if c.SRS.Domain == "" {
+			c.SRS.DNSDomain = c.HostnameDomain
+		} else if d, err := dns.ParseDomain(c.SRS.Domain); err != nil {
+			addErrorf("parsing srs domain %q: %v", c.SRS.Domain, err)
+		} else {
+			c.SRS.DNSDomain = d
+		}
+		if c.SRS.SecretFile == "" {
+			addErrorf("srs enabled but no secret file configured")
+		} else {
+			p := configDirPath(configFile, c.SRS.SecretFile)
+			buf, err := os.ReadFile(p)
+			if err != nil {
+				addErrorf("reading srs secret file %q: %v", p, err)
+			} else if secret := bytes.TrimSpace(buf); len(secret) == 0 {
+				addErrorf("srs secret file %q is empty", p)
+			} else {
+				c.SRS.Secret = secret
+			}
+		}
+	}
 
 	if c.HostTLSRPT.Account != "" {
 		tlsrptLocalpart, err := smtp.ParseLocalpart(c.HostTLSRPT.Localpart)

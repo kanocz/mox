@@ -232,11 +232,11 @@
 		AuthResult2["AuthError"] = "error";
 		AuthResult2["AuthAborted"] = "aborted";
 	})(AuthResult || (AuthResult = {}));
-	var structTypes = { "Account": true, "Address": true, "AddressAlias": true, "Alias": true, "AliasAddress": true, "AutomaticJunkFlags": true, "Destination": true, "Domain": true, "ImportProgress": true, "Incoming": true, "IncomingMeta": true, "IncomingWebhook": true, "JunkFilter": true, "LoginAttempt": true, "NameAddress": true, "Outgoing": true, "OutgoingWebhook": true, "Route": true, "Ruleset": true, "Structure": true, "SubjectPass": true, "Suppression": true, "TLSPublicKey": true };
+	var structTypes = { "Account": true, "Address": true, "AddressAlias": true, "Alias": true, "AliasAddress": true, "AutomaticJunkFlags": true, "Destination": true, "Domain": true, "ImportProgress": true, "Incoming": true, "IncomingMeta": true, "IncomingWebhook": true, "JunkFilter": true, "LoginAttempt": true, "NameAddress": true, "Outgoing": true, "OutgoingWebhook": true, "Route": true, "Ruleset": true, "Sieve": true, "SieveScript": true, "Structure": true, "SubjectPass": true, "Suppression": true, "TLSPublicKey": true };
 	var stringsTypes = { "AuthResult": true, "CSRFToken": true, "Localpart": true, "OutgoingEvent": true };
 	var intsTypes = {};
 	var types = {
-		"Account": { "Name": "Account", "Docs": "", "Fields": [{ "Name": "SearchFoldLatin", "Docs": "", "Typewords": ["bool"] }, { "Name": "OutgoingWebhook", "Docs": "", "Typewords": ["nullable", "OutgoingWebhook"] }, { "Name": "IncomingWebhook", "Docs": "", "Typewords": ["nullable", "IncomingWebhook"] }, { "Name": "FromIDLoginAddresses", "Docs": "", "Typewords": ["[]", "string"] }, { "Name": "KeepRetiredMessagePeriod", "Docs": "", "Typewords": ["int64"] }, { "Name": "KeepRetiredWebhookPeriod", "Docs": "", "Typewords": ["int64"] }, { "Name": "LoginDisabled", "Docs": "", "Typewords": ["string"] }, { "Name": "Domain", "Docs": "", "Typewords": ["string"] }, { "Name": "Description", "Docs": "", "Typewords": ["string"] }, { "Name": "FullName", "Docs": "", "Typewords": ["string"] }, { "Name": "Destinations", "Docs": "", "Typewords": ["{}", "Destination"] }, { "Name": "SubjectPass", "Docs": "", "Typewords": ["SubjectPass"] }, { "Name": "QuotaMessageSize", "Docs": "", "Typewords": ["int64"] }, { "Name": "RejectsMailbox", "Docs": "", "Typewords": ["string"] }, { "Name": "KeepRejects", "Docs": "", "Typewords": ["bool"] }, { "Name": "Introbox", "Docs": "", "Typewords": ["string"] }, { "Name": "AutomaticJunkFlags", "Docs": "", "Typewords": ["AutomaticJunkFlags"] }, { "Name": "JunkFilter", "Docs": "", "Typewords": ["nullable", "JunkFilter"] }, { "Name": "MaxOutgoingMessagesPerDay", "Docs": "", "Typewords": ["int32"] }, { "Name": "MaxFirstTimeRecipientsPerDay", "Docs": "", "Typewords": ["int32"] }, { "Name": "NoFirstTimeSenderDelay", "Docs": "", "Typewords": ["bool"] }, { "Name": "NoCustomPassword", "Docs": "", "Typewords": ["bool"] }, { "Name": "IMAPCapabilitiesDisabled", "Docs": "", "Typewords": ["[]", "string"] }, { "Name": "Routes", "Docs": "", "Typewords": ["[]", "Route"] }, { "Name": "DNSDomain", "Docs": "", "Typewords": ["Domain"] }, { "Name": "Aliases", "Docs": "", "Typewords": ["[]", "AddressAlias"] }] },
+		"Account": { "Name": "Account", "Docs": "", "Fields": [{ "Name": "SearchFoldLatin", "Docs": "", "Typewords": ["bool"] }, { "Name": "OutgoingWebhook", "Docs": "", "Typewords": ["nullable", "OutgoingWebhook"] }, { "Name": "IncomingWebhook", "Docs": "", "Typewords": ["nullable", "IncomingWebhook"] }, { "Name": "FromIDLoginAddresses", "Docs": "", "Typewords": ["[]", "string"] }, { "Name": "KeepRetiredMessagePeriod", "Docs": "", "Typewords": ["int64"] }, { "Name": "KeepRetiredWebhookPeriod", "Docs": "", "Typewords": ["int64"] }, { "Name": "LoginDisabled", "Docs": "", "Typewords": ["string"] }, { "Name": "Domain", "Docs": "", "Typewords": ["string"] }, { "Name": "Description", "Docs": "", "Typewords": ["string"] }, { "Name": "FullName", "Docs": "", "Typewords": ["string"] }, { "Name": "Destinations", "Docs": "", "Typewords": ["{}", "Destination"] }, { "Name": "SubjectPass", "Docs": "", "Typewords": ["SubjectPass"] }, { "Name": "QuotaMessageSize", "Docs": "", "Typewords": ["int64"] }, { "Name": "RejectsMailbox", "Docs": "", "Typewords": ["string"] }, { "Name": "KeepRejects", "Docs": "", "Typewords": ["bool"] }, { "Name": "Introbox", "Docs": "", "Typewords": ["string"] }, { "Name": "AutomaticJunkFlags", "Docs": "", "Typewords": ["AutomaticJunkFlags"] }, { "Name": "JunkFilter", "Docs": "", "Typewords": ["nullable", "JunkFilter"] }, { "Name": "MaxOutgoingMessagesPerDay", "Docs": "", "Typewords": ["int32"] }, { "Name": "MaxFirstTimeRecipientsPerDay", "Docs": "", "Typewords": ["int32"] }, { "Name": "NoFirstTimeSenderDelay", "Docs": "", "Typewords": ["bool"] }, { "Name": "NoCustomPassword", "Docs": "", "Typewords": ["bool"] }, { "Name": "IMAPCapabilitiesDisabled", "Docs": "", "Typewords": ["[]", "string"] }, { "Name": "Routes", "Docs": "", "Typewords": ["[]", "Route"] }, { "Name": "Sieve", "Docs": "", "Typewords": ["nullable", "Sieve"] }, { "Name": "DNSDomain", "Docs": "", "Typewords": ["Domain"] }, { "Name": "Aliases", "Docs": "", "Typewords": ["[]", "AddressAlias"] }] },
 		"OutgoingWebhook": { "Name": "OutgoingWebhook", "Docs": "", "Fields": [{ "Name": "URL", "Docs": "", "Typewords": ["string"] }, { "Name": "Authorization", "Docs": "", "Typewords": ["string"] }, { "Name": "Events", "Docs": "", "Typewords": ["[]", "string"] }] },
 		"IncomingWebhook": { "Name": "IncomingWebhook", "Docs": "", "Fields": [{ "Name": "URL", "Docs": "", "Typewords": ["string"] }, { "Name": "Authorization", "Docs": "", "Typewords": ["string"] }] },
 		"Destination": { "Name": "Destination", "Docs": "", "Fields": [{ "Name": "Mailbox", "Docs": "", "Typewords": ["string"] }, { "Name": "Rulesets", "Docs": "", "Typewords": ["[]", "Ruleset"] }, { "Name": "SMTPError", "Docs": "", "Typewords": ["string"] }, { "Name": "MessageAuthRequiredSMTPError", "Docs": "", "Typewords": ["string"] }, { "Name": "FullName", "Docs": "", "Typewords": ["string"] }] },
@@ -246,6 +246,7 @@
 		"AutomaticJunkFlags": { "Name": "AutomaticJunkFlags", "Docs": "", "Fields": [{ "Name": "Enabled", "Docs": "", "Typewords": ["bool"] }, { "Name": "JunkMailboxRegexp", "Docs": "", "Typewords": ["string"] }, { "Name": "NeutralMailboxRegexp", "Docs": "", "Typewords": ["string"] }, { "Name": "NotJunkMailboxRegexp", "Docs": "", "Typewords": ["string"] }] },
 		"JunkFilter": { "Name": "JunkFilter", "Docs": "", "Fields": [{ "Name": "Threshold", "Docs": "", "Typewords": ["float64"] }, { "Name": "Onegrams", "Docs": "", "Typewords": ["bool"] }, { "Name": "Twograms", "Docs": "", "Typewords": ["bool"] }, { "Name": "Threegrams", "Docs": "", "Typewords": ["bool"] }, { "Name": "MaxPower", "Docs": "", "Typewords": ["float64"] }, { "Name": "TopWords", "Docs": "", "Typewords": ["int32"] }, { "Name": "IgnoreWords", "Docs": "", "Typewords": ["float64"] }, { "Name": "RareWords", "Docs": "", "Typewords": ["int32"] }] },
 		"Route": { "Name": "Route", "Docs": "", "Fields": [{ "Name": "FromDomain", "Docs": "", "Typewords": ["[]", "string"] }, { "Name": "ToDomain", "Docs": "", "Typewords": ["[]", "string"] }, { "Name": "MinimumAttempts", "Docs": "", "Typewords": ["int32"] }, { "Name": "Transport", "Docs": "", "Typewords": ["string"] }, { "Name": "FromDomainASCII", "Docs": "", "Typewords": ["[]", "string"] }, { "Name": "ToDomainASCII", "Docs": "", "Typewords": ["[]", "string"] }] },
+		"Sieve": { "Name": "Sieve", "Docs": "", "Fields": [{ "Name": "Enabled", "Docs": "", "Typewords": ["nullable", "bool"] }, { "Name": "MaxScriptSize", "Docs": "", "Typewords": ["int64"] }, { "Name": "MaxScripts", "Docs": "", "Typewords": ["int32"] }, { "Name": "MaxTotalScriptSize", "Docs": "", "Typewords": ["int64"] }, { "Name": "ExecutionTimeout", "Docs": "", "Typewords": ["int64"] }, { "Name": "MaxRedirects", "Docs": "", "Typewords": ["int32"] }, { "Name": "AutoCreateMailboxes", "Docs": "", "Typewords": ["nullable", "bool"] }, { "Name": "RunOnDelivery", "Docs": "", "Typewords": ["nullable", "bool"] }, { "Name": "RunOnIMAPEvents", "Docs": "", "Typewords": ["nullable", "bool"] }, { "Name": "FailureMode", "Docs": "", "Typewords": ["string"] }] },
 		"AddressAlias": { "Name": "AddressAlias", "Docs": "", "Fields": [{ "Name": "SubscriptionAddress", "Docs": "", "Typewords": ["string"] }, { "Name": "Alias", "Docs": "", "Typewords": ["Alias"] }, { "Name": "MemberAddresses", "Docs": "", "Typewords": ["[]", "string"] }] },
 		"Alias": { "Name": "Alias", "Docs": "", "Fields": [{ "Name": "Addresses", "Docs": "", "Typewords": ["[]", "string"] }, { "Name": "PostPublic", "Docs": "", "Typewords": ["bool"] }, { "Name": "ListMembers", "Docs": "", "Typewords": ["bool"] }, { "Name": "AllowMsgFrom", "Docs": "", "Typewords": ["bool"] }, { "Name": "LocalpartStr", "Docs": "", "Typewords": ["string"] }, { "Name": "Domain", "Docs": "", "Typewords": ["Domain"] }, { "Name": "ParsedAddresses", "Docs": "", "Typewords": ["[]", "AliasAddress"] }] },
 		"AliasAddress": { "Name": "AliasAddress", "Docs": "", "Fields": [{ "Name": "Address", "Docs": "", "Typewords": ["Address"] }, { "Name": "AccountName", "Docs": "", "Typewords": ["string"] }, { "Name": "Destination", "Docs": "", "Typewords": ["Destination"] }] },
@@ -259,6 +260,7 @@
 		"IncomingMeta": { "Name": "IncomingMeta", "Docs": "", "Fields": [{ "Name": "MsgID", "Docs": "", "Typewords": ["int64"] }, { "Name": "MailFrom", "Docs": "", "Typewords": ["string"] }, { "Name": "MailFromValidated", "Docs": "", "Typewords": ["bool"] }, { "Name": "MsgFromValidated", "Docs": "", "Typewords": ["bool"] }, { "Name": "RcptTo", "Docs": "", "Typewords": ["string"] }, { "Name": "DKIMVerifiedDomains", "Docs": "", "Typewords": ["[]", "string"] }, { "Name": "RemoteIP", "Docs": "", "Typewords": ["string"] }, { "Name": "Received", "Docs": "", "Typewords": ["timestamp"] }, { "Name": "MailboxName", "Docs": "", "Typewords": ["string"] }, { "Name": "Automated", "Docs": "", "Typewords": ["bool"] }] },
 		"TLSPublicKey": { "Name": "TLSPublicKey", "Docs": "", "Fields": [{ "Name": "Fingerprint", "Docs": "", "Typewords": ["string"] }, { "Name": "Created", "Docs": "", "Typewords": ["timestamp"] }, { "Name": "Type", "Docs": "", "Typewords": ["string"] }, { "Name": "Name", "Docs": "", "Typewords": ["string"] }, { "Name": "NoIMAPPreauth", "Docs": "", "Typewords": ["bool"] }, { "Name": "CertDER", "Docs": "", "Typewords": ["nullable", "string"] }, { "Name": "Account", "Docs": "", "Typewords": ["string"] }, { "Name": "LoginAddress", "Docs": "", "Typewords": ["string"] }] },
 		"LoginAttempt": { "Name": "LoginAttempt", "Docs": "", "Fields": [{ "Name": "Key", "Docs": "", "Typewords": ["nullable", "string"] }, { "Name": "Last", "Docs": "", "Typewords": ["timestamp"] }, { "Name": "First", "Docs": "", "Typewords": ["timestamp"] }, { "Name": "Count", "Docs": "", "Typewords": ["int64"] }, { "Name": "AccountName", "Docs": "", "Typewords": ["string"] }, { "Name": "LoginAddress", "Docs": "", "Typewords": ["string"] }, { "Name": "RemoteIP", "Docs": "", "Typewords": ["string"] }, { "Name": "LocalIP", "Docs": "", "Typewords": ["string"] }, { "Name": "TLS", "Docs": "", "Typewords": ["string"] }, { "Name": "TLSPubKeyFingerprint", "Docs": "", "Typewords": ["string"] }, { "Name": "Protocol", "Docs": "", "Typewords": ["string"] }, { "Name": "UserAgent", "Docs": "", "Typewords": ["string"] }, { "Name": "AuthMech", "Docs": "", "Typewords": ["string"] }, { "Name": "Result", "Docs": "", "Typewords": ["AuthResult"] }] },
+		"SieveScript": { "Name": "SieveScript", "Docs": "", "Fields": [{ "Name": "Name", "Docs": "", "Typewords": ["string"] }, { "Name": "Size", "Docs": "", "Typewords": ["int64"] }, { "Name": "Active", "Docs": "", "Typewords": ["bool"] }, { "Name": "Created", "Docs": "", "Typewords": ["timestamp"] }, { "Name": "Updated", "Docs": "", "Typewords": ["timestamp"] }] },
 		"CSRFToken": { "Name": "CSRFToken", "Docs": "", "Values": null },
 		"Localpart": { "Name": "Localpart", "Docs": "", "Values": null },
 		"OutgoingEvent": { "Name": "OutgoingEvent", "Docs": "", "Values": [{ "Name": "EventDelivered", "Value": "delivered", "Docs": "" }, { "Name": "EventSuppressed", "Value": "suppressed", "Docs": "" }, { "Name": "EventDelayed", "Value": "delayed", "Docs": "" }, { "Name": "EventFailed", "Value": "failed", "Docs": "" }, { "Name": "EventRelayed", "Value": "relayed", "Docs": "" }, { "Name": "EventExpanded", "Value": "expanded", "Docs": "" }, { "Name": "EventCanceled", "Value": "canceled", "Docs": "" }, { "Name": "EventUnrecognized", "Value": "unrecognized", "Docs": "" }] },
@@ -275,6 +277,7 @@
 		AutomaticJunkFlags: /* @__PURE__ */ __name((v) => parse("AutomaticJunkFlags", v), "AutomaticJunkFlags"),
 		JunkFilter: /* @__PURE__ */ __name((v) => parse("JunkFilter", v), "JunkFilter"),
 		Route: /* @__PURE__ */ __name((v) => parse("Route", v), "Route"),
+		Sieve: /* @__PURE__ */ __name((v) => parse("Sieve", v), "Sieve"),
 		AddressAlias: /* @__PURE__ */ __name((v) => parse("AddressAlias", v), "AddressAlias"),
 		Alias: /* @__PURE__ */ __name((v) => parse("Alias", v), "Alias"),
 		AliasAddress: /* @__PURE__ */ __name((v) => parse("AliasAddress", v), "AliasAddress"),
@@ -288,6 +291,7 @@
 		IncomingMeta: /* @__PURE__ */ __name((v) => parse("IncomingMeta", v), "IncomingMeta"),
 		TLSPublicKey: /* @__PURE__ */ __name((v) => parse("TLSPublicKey", v), "TLSPublicKey"),
 		LoginAttempt: /* @__PURE__ */ __name((v) => parse("LoginAttempt", v), "LoginAttempt"),
+		SieveScript: /* @__PURE__ */ __name((v) => parse("SieveScript", v), "SieveScript"),
 		CSRFToken: /* @__PURE__ */ __name((v) => parse("CSRFToken", v), "CSRFToken"),
 		Localpart: /* @__PURE__ */ __name((v) => parse("Localpart", v), "Localpart"),
 		OutgoingEvent: /* @__PURE__ */ __name((v) => parse("OutgoingEvent", v), "OutgoingEvent"),
@@ -582,6 +586,62 @@
 			const paramTypes = [["[]", "string"]];
 			const returnTypes = [];
 			const params = [capabilitiesDisabled];
+			return await _sherpaCall(this.baseURL, this.authState, { ...this.options }, paramTypes, returnTypes, fn, params);
+		}
+		// SieveScripts returns the Sieve scripts stored for the account, ordered by name,
+		// along with the name of the active script (empty string if none). The script
+		// content is not included; use SieveScript to fetch it.
+		async SieveScripts() {
+			const fn = "SieveScripts";
+			const paramTypes = [];
+			const returnTypes = [["[]", "SieveScript"], ["string"]];
+			const params = [];
+			return await _sherpaCall(this.baseURL, this.authState, { ...this.options }, paramTypes, returnTypes, fn, params);
+		}
+		// SieveScript returns the content of the named Sieve script for the account.
+		async SieveScript(name) {
+			const fn = "SieveScript";
+			const paramTypes = [["string"]];
+			const returnTypes = [["string"]];
+			const params = [name];
+			return await _sherpaCall(this.baseURL, this.authState, { ...this.options }, paramTypes, returnTypes, fn, params);
+		}
+		// SievePutScript stores a Sieve script for the account, creating it or replacing
+		// an existing script with the same name. The script name and content are
+		// validated and checked against the account's Sieve quota. Any validation
+		// warnings are returned.
+		async SievePutScript(name, content) {
+			const fn = "SievePutScript";
+			const paramTypes = [["string"], ["string"]];
+			const returnTypes = [["string"]];
+			const params = [name, content];
+			return await _sherpaCall(this.baseURL, this.authState, { ...this.options }, paramTypes, returnTypes, fn, params);
+		}
+		// SieveDeleteScript deletes the named Sieve script for the account. The active
+		// script cannot be deleted; deactivate it first with SieveSetActive.
+		async SieveDeleteScript(name) {
+			const fn = "SieveDeleteScript";
+			const paramTypes = [["string"]];
+			const returnTypes = [];
+			const params = [name];
+			return await _sherpaCall(this.baseURL, this.authState, { ...this.options }, paramTypes, returnTypes, fn, params);
+		}
+		// SieveRenameScript renames a Sieve script for the account. Fails if a script
+		// with the new name already exists.
+		async SieveRenameScript(oldName, newName) {
+			const fn = "SieveRenameScript";
+			const paramTypes = [["string"], ["string"]];
+			const returnTypes = [];
+			const params = [oldName, newName];
+			return await _sherpaCall(this.baseURL, this.authState, { ...this.options }, paramTypes, returnTypes, fn, params);
+		}
+		// SieveSetActive sets the active Sieve script for the account. An empty name
+		// deactivates the currently active script, leaving no active script.
+		async SieveSetActive(name) {
+			const fn = "SieveSetActive";
+			const paramTypes = [["string"]];
+			const returnTypes = [];
+			const params = [name];
 			return await _sherpaCall(this.baseURL, this.authState, { ...this.options }, paramTypes, returnTypes, fn, params);
 		}
 	};
@@ -1122,12 +1182,14 @@
 		return "" + v;
 	}, "formatQuotaSize");
 	var index = /* @__PURE__ */ __name(async () => {
-		const [[acc, storageUsed, storageLimit, suppressions], tlspubkeys0, recentLoginAttempts] = await Promise.all([
+		const [[acc, storageUsed, storageLimit, suppressions], tlspubkeys0, recentLoginAttempts, [sieveScripts0]] = await Promise.all([
 			client.Account(),
 			client.TLSPublicKeys(),
-			client.LoginAttempts(10)
+			client.LoginAttempts(10),
+			client.SieveScripts()
 		]);
 		const tlspubkeys = tlspubkeys0 || [];
+		let sieveScripts = sieveScripts0 || [];
 		let fullNameForm;
 		let fullNameFieldset;
 		let fullName;
@@ -1732,6 +1794,78 @@ openssl pkcs12 \\
 				e.stopPropagation();
 				await check(imapFieldset, (async () => await client.IMAPSave(imapCapabilitiesDisabled.value.split(" ").filter((s) => s)))());
 			}, "submit"), imapFieldset = dom.fieldset(dom.div(style({ display: "flex", gap: "1em", alignItems: "flex-end" }), dom.div(dom.label("Disabled IMAP capabilities (space-separated)", attr.title("IMAP capabilities (upper-case) to disable on the connection after authentication. Useful if the account uses an email client with an incompatible implementation for a capability/extension."), dom.br(), imapCapabilitiesDisabled = dom.input(attr.value((acc.IMAPCapabilitiesDisabled || []).join(" "))))), dom.div(dom.submitbutton("Save"))))),
+			dom.br(),
+			dom.h2("Sieve scripts"),
+			dom.p("Sieve scripts filter incoming messages during delivery, e.g. to move messages to a mailbox or to forward or reject them. Only the active script is executed. Scripts can also be managed with a ManageSieve client."),
+			(() => {
+				let elem = dom.div();
+				const reload = /* @__PURE__ */ __name(async (target, p) => {
+					await check(target, (async () => {
+						await p;
+						const [scripts] = await client.SieveScripts();
+						sieveScripts = scripts || [];
+						render();
+					})());
+				}, "reload");
+				const editScript = /* @__PURE__ */ __name(async (target, name) => {
+					const content = await check(target, client.SieveScript(name));
+					let body;
+					let warningsBox;
+					const close = popup(dom.div(style({ maxWidth: "60em" }), dom.h1('Edit Sieve script "' + name + '"'), warningsBox = dom.div(), dom.form(/* @__PURE__ */ __name(async function submit(e) {
+						e.preventDefault();
+						e.stopPropagation();
+						const warnings = await check(e.target, client.SievePutScript(name, body.value));
+						if (warnings) {
+							dom._kids(warningsBox, box(yellow, "Saved with warnings: " + warnings));
+							await reload(e.target, Promise.resolve());
+							return;
+						}
+						await reload(e.target, Promise.resolve());
+						close();
+					}, "submit"), body = dom.textarea(new String(content), attr.rows("20"), style({ width: "100%", fontFamily: "monospace" })), dom.br(), dom.submitbutton("Save"))));
+				}, "editScript");
+				const render = /* @__PURE__ */ __name(() => {
+					const e = dom.div(dom.table(dom.thead(dom.tr(dom.th("Name"), dom.th("Size"), dom.th("Active", attr.title("Only the active script is executed during delivery.")), dom.th("Created"), dom.th("Updated"), dom.th("Action"))), dom.tbody(sieveScripts.length === 0 ? dom.tr(dom.td(attr.colspan("6"), "(None)")) : [], sieveScripts.map((s) => dom.tr(dom.td(s.Name), dom.td(style({ textAlign: "right" }), formatQuotaSize(s.Size)), dom.td(s.Active ? "\u2713" : ""), dom.td(age(s.Created)), dom.td(age(s.Updated)), dom.td(style({ display: "flex", gap: ".5ex", flexWrap: "wrap" }), dom.clickbutton("Edit", /* @__PURE__ */ __name(function click(e2) {
+						editScript(e2.target, s.Name);
+					}, "click")), s.Active ? dom.clickbutton("Deactivate", /* @__PURE__ */ __name(function click(e2) {
+						reload(e2.target, client.SieveSetActive(""));
+					}, "click")) : dom.clickbutton("Activate", /* @__PURE__ */ __name(function click(e2) {
+						reload(e2.target, client.SieveSetActive(s.Name));
+					}, "click")), dom.clickbutton("Rename", /* @__PURE__ */ __name(function click() {
+						let newName;
+						const close = popup(dom.div(dom.h1('Rename Sieve script "' + s.Name + '"'), dom.form(/* @__PURE__ */ __name(async function submit(e2) {
+							e2.preventDefault();
+							e2.stopPropagation();
+							await reload(e2.target, client.SieveRenameScript(s.Name, newName.value));
+							close();
+						}, "submit"), dom.label(style({ display: "block", marginBottom: "1ex" }), dom.div(dom.b("New name")), newName = dom.input(attr.required(""), attr.value(s.Name))), dom.submitbutton("Rename"))));
+					}, "click")), dom.clickbutton("Delete", s.Active ? attr.disabled("") : [], attr.title(s.Active ? "The active script cannot be deleted; deactivate it first." : ""), /* @__PURE__ */ __name(function click(e2) {
+						if (!window.confirm('Are you sure you want to delete Sieve script "' + s.Name + '"?')) {
+							return;
+						}
+						reload(e2.target, client.SieveDeleteScript(s.Name));
+					}, "click"))))))), dom.clickbutton("Add script", style({ marginTop: "1ex" }), /* @__PURE__ */ __name(function click() {
+						let name;
+						let body;
+						const close = popup(dom.div(style({ maxWidth: "60em" }), dom.h1("Add Sieve script"), dom.form(/* @__PURE__ */ __name(async function submit(e2) {
+							e2.preventDefault();
+							e2.stopPropagation();
+							const warnings = await check(e2.target, client.SievePutScript(name.value, body.value));
+							if (warnings) {
+								window.alert("Saved with warnings: " + warnings);
+							}
+							await reload(e2.target, Promise.resolve());
+							close();
+						}, "submit"), dom.label(style({ display: "block", marginBottom: "1ex" }), dom.div(dom.b("Name")), name = dom.input(attr.required(""))), dom.label(style({ display: "block", marginBottom: "1ex" }), dom.div(dom.b("Script")), body = dom.textarea(attr.rows("20"), style({ width: "100%", fontFamily: "monospace" }))), dom.submitbutton("Add"))));
+					}, "click")));
+					if (elem) {
+						elem.replaceWith(e);
+					}
+					elem = e;
+				}, "render");
+				render();
+				return elem;
+			})(),
 			dom.br(),
 			dom.h2("Export"),
 			dom.p("Export all messages in all mailboxes."),
