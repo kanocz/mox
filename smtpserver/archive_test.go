@@ -31,7 +31,7 @@ import (
 )
 
 // Config ../testdata/smtp/archive/domains.conf: work.example has a mail archive
-// that takes spam, strict.example has one that does not, both in account
+// that stores spam, strict.example has one that does not, both in account
 // "archive". sub.work.example, notwork.example and private.example have none.
 // alice and bob are the employees, carol only has a private address.
 
@@ -366,11 +366,11 @@ func TestArchiveSpam(t *testing.T) {
 	tcompare(t, len(m.Keywords), 0)
 	tcompare(t, len(tqueued(t)), 0)
 
-	// Only alice, who rejects: the sender gets 250, no DSN, the message is only in
-	// the archive (marked) and in the Rejects mailbox of alice.
+	// Only alice, who rejects: the sender gets the regular error, the message is
+	// only in the archive (marked) and in the Rejects mailbox of alice.
 	msg := archiveMessage("spam", "alice@work.example")
 	err = ts.tdeliver(from, []string{"alice@work.example"}, msg)
-	tcheck(t, err, "deliver")
+	ts.smtpErr(err, spamErr)
 	tcount(t, "alice", "Inbox", 3)
 	tcount(t, "alice", "Rejects", 2)
 	fields, rest, m := tarchive(t, "Incoming", 2)
@@ -383,25 +383,41 @@ func TestArchiveSpam(t *testing.T) {
 	tcompare(t, strings.HasSuffix(rest, msg), true)
 	tcompare(t, len(tqueued(t)), 0)
 
+	// The sender tries again after the temporary error: rejected again, and no
+	// second copy in the archive or in Rejects.
+	err = ts.tdeliver(from, []string{"alice@work.example"}, msg)
+	ts.smtpErr(err, spamErr)
+	tcount(t, "alice", "Rejects", 2)
+	tcount(t, "archive", "Incoming", 2)
+	// The same message for bob, who accepts: a regular copy next to the marked one.
+	err = ts.tdeliver(from, []string{"bob@work.example"}, msg)
+	tcheck(t, err, "deliver")
+	tcount(t, "bob", "Inbox", 2)
+	fields, _, m = tarchive(t, "Incoming", 3)
+	tcompare(t, tfield(fields, "Delivery"), []string{"accepted"})
+	tcompare(t, len(m.Keywords), 0)
+
 	// alice and bob as separate recipients: bob accepts, so the copy is a regular one
 	// that names bob. alice keeps her regular rejection, reported with a DSN.
 	err = ts.tdeliver(from, []string{"alice@work.example", "bob@work.example"}, archiveMessage("both", "alice@work.example"))
 	tcheck(t, err, "deliver")
-	tcount(t, "bob", "Inbox", 2)
-	fields, _, m = tarchive(t, "Incoming", 3)
+	tcount(t, "bob", "Inbox", 3)
+	fields, _, m = tarchive(t, "Incoming", 4)
 	tcompare(t, tfield(fields, "Delivery"), []string{"accepted"})
 	tcompare(t, tfield(fields, "Rcpt"), []string{"bob@work.example"})
 	tcompare(t, len(m.Keywords), 0)
 	tcompare(t, tqueued(t), []string{from})
 
-	// alice rejects as spam, the other address does not exist: accepted for the
-	// archive, a DSN only for the unknown address.
+	// alice rejects as spam, the other address does not exist: the transaction
+	// fails, the archive has a marked copy that names alice only.
 	err = ts.tdeliver(from, []string{"alice@work.example", "nouser@work.example"}, archiveMessage("spamunknown", "alice@work.example"))
-	tcheck(t, err, "deliver")
-	fields, _, _ = tarchive(t, "Incoming", 4)
+	if err == nil {
+		t.Fatalf("delivery to a rejecting and an unknown recipient succeeded")
+	}
+	fields, _, _ = tarchive(t, "Incoming", 5)
 	tcompare(t, tfield(fields, "Delivery"), []string{"archive-only"})
 	tcompare(t, tfield(fields, "Rcpt"), []string{"alice@work.example"})
-	tcompare(t, tqueued(t), []string{from})
+	tcompare(t, len(tqueued(t)), 0)
 
 	// The archive cannot take a copy (its spool directory is not usable).
 	spool := mox.DataDirPath("mailarchive")
@@ -412,27 +428,27 @@ func TestArchiveSpam(t *testing.T) {
 	// Delivered to bob: still accepted, the sender must not send again.
 	err = ts.tdeliver(from, []string{"bob@work.example"}, archiveMessage("noarchive", "bob@work.example"))
 	tcheck(t, err, "deliver")
-	tcount(t, "bob", "Inbox", 3)
-	// Only the archive would have taken it: temporary error, the sender keeps the
-	// message and retries.
+	tcount(t, "bob", "Inbox", 4)
+	// Rejected by alice: the regular error. The next attempt of the sender, with
+	// the archive working again, gets the copy.
 	msg = archiveMessage("retry", "alice@work.example")
 	err = ts.tdeliver(from, []string{"alice@work.example"}, msg)
 	ts.smtpErr(err, spamErr)
-	tcount(t, "archive", "Incoming", 4)
+	tcount(t, "archive", "Incoming", 5)
 	err = os.Remove(spool)
 	tcheck(t, err, "unblock mail archive spool")
 	err = ts.tdeliver(from, []string{"alice@work.example"}, msg)
-	tcheck(t, err, "deliver")
-	tcount(t, "archive", "Incoming", 5)
+	ts.smtpErr(err, spamErr)
+	tcount(t, "archive", "Incoming", 6)
 	tcompare(t, len(tqueued(t)), 0)
 
 	// Now bob rejects the sender too: everyone behind the alias rejects as spam.
 	tjunkReputation(t, "bob")
 	err = ts.tdeliver(from, []string{"team@work.example"}, archiveMessage("allspam", "team@work.example"))
-	tcheck(t, err, "deliver")
+	ts.smtpErr(err, spamErr)
 	tcount(t, "alice", "Inbox", 3)
-	tcount(t, "bob", "Inbox", 6) // Three delivered before, three junk messages from the setup.
-	fields, _, m = tarchive(t, "Incoming", 6)
+	tcount(t, "bob", "Inbox", 7) // Four delivered before, three junk messages from the setup.
+	fields, _, m = tarchive(t, "Incoming", 7)
 	tcompare(t, tfield(fields, "Delivery"), []string{"archive-only"})
 	tcompare(t, tfield(fields, "Rcpt"), []string{"team@work.example"})
 	tcompare(t, m.Keywords, []string{queue.ArchiveOnlyKeyword})
@@ -444,13 +460,13 @@ func TestArchiveSpam(t *testing.T) {
 	tcount(t, "archive", "Strict/Incoming", 0)
 	// Both kinds in one transaction: each archive decides for its own recipients.
 	err = ts.tdeliver(from, []string{"alice@work.example", "bob@strict.example"}, archiveMessage("twoarchives", "alice@work.example"))
-	tcheck(t, err, "deliver")
-	tcount(t, "archive", "Incoming", 7)
+	ts.smtpErr(err, spamErr)
+	tcount(t, "archive", "Incoming", 8)
 	tcount(t, "archive", "Strict/Incoming", 0)
-	tcompare(t, tqueued(t), []string{from})
+	tcompare(t, len(tqueued(t)), 0)
 
 	// Rejections that are not a spam verdict stay errors, also with an archive that
-	// takes spam. DMARC policy of the From domain:
+	// stores spam. DMARC policy of the From domain:
 	dmarcfail := strings.ReplaceAll(archiveMessage("dmarcfail", "alice@work.example"), "From: <remote@example.org>", "From: <someone@dmarcfail.example>")
 	err = ts.tdeliver(from, []string{"alice@work.example"}, dmarcfail)
 	ts.smtpErr(err, &smtpclient.Error{Permanent: true, Code: smtp.C550MailboxUnavail, Secode: smtp.SePol7MultiAuthFails26})
@@ -458,22 +474,22 @@ func TestArchiveSpam(t *testing.T) {
 	unaligned := strings.ReplaceAll(archiveMessage("unaligned", "authreq@work.example"), "From: <remote@example.org>", "From: <someone@unaligned.example>")
 	err = ts.tdeliver(from, []string{"authreq@work.example"}, unaligned)
 	ts.smtpErr(err, &smtpclient.Error{Permanent: true, Code: smtp.C550MailboxUnavail, Secode: smtp.SePol7MultiAuthFails26})
-	tcount(t, "archive", "Incoming", 7)
+	tcount(t, "archive", "Incoming", 8)
 
-	// Archive account over quota: the copy is on disk as a job, the message is
-	// accepted and the copy follows when there is room (retries: queue.TestArchive).
+	// Archive account over quota: the copy is on disk as a job and follows when
+	// there is room (retries: queue.TestArchive).
 	acc := mox.Conf.Dynamic.Accounts["archive"]
 	acc.QuotaMessageSize = 1
 	mox.Conf.Dynamic.Accounts["archive"] = acc
 	err = ts.tdeliver(from, []string{"alice@work.example"}, archiveMessage("quota", "alice@work.example"))
-	tcheck(t, err, "deliver")
-	tcount(t, "archive", "Incoming", 7)
+	ts.smtpErr(err, spamErr)
+	tcount(t, "archive", "Incoming", 8)
 	jobs, err := bstore.QueryDB[queue.ArchiveJob](ctxbg, queue.DB).List()
 	tcheck(t, err, "list archive jobs")
 	tcompare(t, len(jobs), 1)
 	tcompare(t, jobs[0].ArchiveOnly, true)
 	tcompare(t, strings.Contains(jobs[0].LastError, "quota"), true)
-	_, err = os.Stat(filepath.Join(spool, "8"))
+	_, err = os.Stat(filepath.Join(spool, fmt.Sprint(jobs[0].ID)))
 	tcheck(t, err, "stat job file")
 }
 
@@ -749,7 +765,7 @@ Content-Transfer-Encoding: base64
 	// A second message that alice rejects as spam, for the archive only.
 	tjunkReputation(t, "alice")
 	err = ts.tdeliver("remote@example.org", []string{"alice@work.example"}, archiveMessage("spam", "alice@work.example"))
-	tcheck(t, err, "deliver")
+	ts.smtpErr(err, &smtpclient.Error{Permanent: false, Code: smtp.C451LocalErr, Secode: smtp.SeSys3Other0})
 
 	// IMAP session for the archive account.
 	serverConn, clientConn := net.Pipe()

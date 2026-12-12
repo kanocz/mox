@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	cryptorand "crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -70,7 +72,8 @@ import (
 // Incoming copy, one per SMTP transaction and archive mailbox:
 //
 //	Direction: incoming
-//	Delivery: accepted, or archive-only if no regular mailbox got the message
+//	Delivery: accepted, or archive-only if all recipients rejected the message
+//	  as spam: the sender got an SMTP error and no regular mailbox has it
 //	Reason: only with archive-only, why recipients rejected, comma-separated:
 //	  junk-content, junk-content-strict, dns-blocklisted, iprev, spf-policy,
 //	  give-subjectpass, or the reputation that classified the sender as junk:
@@ -88,7 +91,8 @@ import (
 //	From-Validated: yes if the From domain is verified by SPF/DKIM alignment
 //	  or DMARC, otherwise no
 //
-// An archive-only copy also has the IMAP keyword archive-only.
+// An archive-only copy also has the IMAP keyword archive-only. A rejected
+// message that is sent again gets no second copy, see archiveStore.
 
 var (
 	metricArchiveCopies = promauto.NewCounterVec(
@@ -97,7 +101,7 @@ var (
 			Help: "Attempts to write a mail archive copy to the archive account.",
 		},
 		[]string{
-			"result", // "ok", "duplicate", "error"
+			"result", // "ok", "duplicate" (written by an earlier attempt), "repeat" (rejected message sent again), "error"
 		},
 	)
 	metricArchivePending = promauto.NewGauge(
@@ -307,7 +311,7 @@ func archiveDeliver(log mlog.Log, id int64) {
 		slog.String("account", job.Account),
 		slog.String("mailbox", job.Mailbox))
 
-	duplicate, err := archiveStore(ctx, log, job)
+	result, err := archiveStore(ctx, log, job)
 	if err != nil {
 		metricArchiveCopies.WithLabelValues("error").Inc()
 		// Backoff from 1 minute to at most 1 hour. Jobs are never dropped, the copy
@@ -326,13 +330,8 @@ func archiveDeliver(log mlog.Log, id int64) {
 		archivequeueKick() // Worker must reschedule for the new next attempt.
 		return
 	}
-	if duplicate {
-		metricArchiveCopies.WithLabelValues("duplicate").Inc()
-		log.Info("mail archive copy was already written, removing job")
-	} else {
-		metricArchiveCopies.WithLabelValues("ok").Inc()
-		log.Debug("mail archive copy written")
-	}
+	metricArchiveCopies.WithLabelValues(result).Inc()
+	log.Debug("mail archive job done", slog.String("result", result))
 	if err := DB.Delete(ctx, &job); err != nil {
 		// A later attempt finds the copy by its token and only removes the job.
 		log.Errorx("removing mail archive job after writing copy", err)
@@ -352,13 +351,24 @@ func archiveMetricPending(ctx context.Context, log mlog.Log) {
 	metricArchivePending.Set(float64(n))
 }
 
-// archiveStore adds the message for job to the archive mailbox. If a message
-// with the token of the job is already present, because a previous attempt
-// committed the message but could not remove the job, nothing is added.
-func archiveStore(ctx context.Context, log mlog.Log, job ArchiveJob) (duplicate bool, rerr error) {
+// archiveOnlyRepeat is how long a rejected message that is sent again does not
+// get another archive-only copy.
+//
+// ponytail: fixed window. Sending servers give up after about 5 days. A message
+// sent again after the window gets a second copy.
+const archiveOnlyRepeat = 7 * 24 * time.Hour
+
+// archiveStore adds the message for job to the archive mailbox and returns "ok".
+// Nothing is added in two cases. "duplicate": a message with the token of the job
+// is present, because a previous attempt committed the message but could not
+// remove the job. "repeat": the job is for a message that all recipients
+// rejected, and the mailbox has an archive-only copy with the same contents. The
+// sender of a rejected message tries again, typically for days. Accounts
+// recognize these in their Rejects mailbox the same way.
+func archiveStore(ctx context.Context, log mlog.Log, job ArchiveJob) (result string, rerr error) {
 	acc, err := store.OpenAccount(log, job.Account, false)
 	if err != nil {
-		return false, fmt.Errorf("open archive account: %w", err)
+		return "", fmt.Errorf("open archive account: %w", err)
 	}
 	defer func() {
 		err := acc.Close()
@@ -367,7 +377,7 @@ func archiveStore(ctx context.Context, log mlog.Log, job ArchiveJob) (duplicate 
 
 	f, err := os.Open(job.path())
 	if err != nil {
-		return false, fmt.Errorf("open message file: %w", err)
+		return "", fmt.Errorf("open message file: %w", err)
 	}
 	defer func() {
 		err := f.Close()
@@ -382,7 +392,14 @@ func archiveStore(ctx context.Context, log mlog.Log, job ArchiveJob) (duplicate 
 	}
 	if job.ArchiveOnly {
 		m.Keywords = []string{ArchiveOnlyKeyword}
+		// Hash of the message as received. The prefix differs per delivery attempt.
+		h := sha256.New()
+		if _, err := io.Copy(h, &moxio.AtReader{R: f}); err != nil {
+			return "", fmt.Errorf("hashing message: %w", err)
+		}
+		m.MessageHash = h.Sum(nil)
 	}
+	result = "ok"
 
 	acc.WithWLock(func() {
 		var changes []store.Change
@@ -399,10 +416,27 @@ func archiveStore(ctx context.Context, log mlog.Log, job ArchiveJob) (duplicate 
 			q.FilterFn(func(xm store.Message) bool {
 				return bytes.HasPrefix(xm.MsgPrefix, job.Headers)
 			})
-			if duplicate, err = q.Exists(); err != nil {
+			if exists, err := q.Exists(); err != nil {
 				return fmt.Errorf("checking for earlier copy: %w", err)
-			} else if duplicate {
+			} else if exists {
+				result = "duplicate"
 				return nil
+			}
+
+			if job.ArchiveOnly {
+				q := bstore.QueryTx[store.Message](tx)
+				q.FilterNonzero(store.Message{MailboxID: mb.ID})
+				q.FilterGreaterEqual("Received", job.Created.Add(-archiveOnlyRepeat))
+				q.FilterEqual("Expunged", false)
+				q.FilterFn(func(xm store.Message) bool {
+					return bytes.Equal(xm.MessageHash, m.MessageHash)
+				})
+				if exists, err := q.Exists(); err != nil {
+					return fmt.Errorf("checking for copy of earlier attempt: %w", err)
+				} else if exists {
+					result = "repeat"
+					return nil
+				}
 			}
 
 			nkeywords := len(mb.Keywords)
@@ -437,7 +471,7 @@ func archiveStore(ctx context.Context, log mlog.Log, job ArchiveJob) (duplicate 
 		}
 		store.BroadcastChanges(acc, changes)
 	})
-	return duplicate, rerr
+	return result, rerr
 }
 
 var archivequeue = make(chan struct{}, 1)

@@ -1194,12 +1194,13 @@ See https://pkg.go.dev/github.com/mjl-/sconf for details.
 
 				# If set, an incoming message that every recipient at this domain rejected as spam
 				# (content, reputation, DNSBL, iprev or SPF heuristics) is still stored in
-				# IncomingMailbox with keyword archive-only, and those recipients are answered
-				# with success instead of an error. The sender sees a successful delivery while no
-				# regular mailbox holds the message. Other rejections, such as unknown addresses,
-				# DMARC policy, required message authentication, rate limits, Sieve reject and
-				# server errors, are unchanged. If not set, only messages accepted for at least
-				# one recipient are archived. (optional)
+				# IncomingMailbox, with keyword archive-only, like accounts keep such a message in
+				# their Rejects mailbox. The sender gets the regular SMTP error. A rejected
+				# message that is sent again within 7 days does not get another copy. Messages
+				# rejected for other reasons, such as unknown addresses, DMARC policy, required
+				# message authentication, rate limits, Sieve reject and server errors, are not
+				# stored. If not set, only messages accepted for at least one recipient are
+				# archived. (optional)
 				AcceptSpamForArchive: false
 
 	# Accounts represent mox users, each with a password and email address(es) to
