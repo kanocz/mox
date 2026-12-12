@@ -3208,12 +3208,12 @@ func (c *conn) deliver(ctx context.Context, recvHdrFor func(string) string, msgW
 		return &r, nil
 	}
 
-	// Rejections as spam that are held back because the mail archive of the recipient
-	// domain may take the message instead (AcceptSpamForArchive). Decided after all
-	// recipients have been processed, see archiveIncoming below.
+	// Recipients that rejected the message as spam, at a domain with a mail archive
+	// that stores such messages (AcceptSpamForArchive). The recipient gets its
+	// regular error. Whether the archive stores a copy is decided after all
+	// recipients have been processed, see below.
 	type spamReject struct {
 		rcpt   recipient
-		err    deliverError
 		reason string
 	}
 	var spamRejects []spamReject
@@ -3600,14 +3600,14 @@ func (c *conn) deliver(ctx context.Context, recvHdrFor func(string) string, msgW
 			c.setSlow(true)
 
 			// If every account behind this recipient rejected the message as spam, the mail
-			// archive may still store it. Other rejections always stay errors.
+			// archive may store a copy, like the accounts store one in their Rejects
+			// mailbox. The sender gets the error either way.
 			allSpam := true
 			for _, a := range la {
 				allSpam = allSpam && !a.accept && spamReason(a.reason)
 			}
 			if ma := mailArchiveFor(rcpt); allSpam && ma != nil && ma.AcceptSpamForArchive {
-				spamRejects = append(spamRejects, spamReject{rcpt, deliverError{rcpt.Addr, a0.code, a0.secode, a0.userError, a0.errmsg}, a0.reason})
-				return
+				spamRejects = append(spamRejects, spamReject{rcpt, a0.reason})
 			}
 			addError(rcpt, a0.code, a0.secode, a0.userError, a0.errmsg)
 			return
@@ -3770,9 +3770,9 @@ func (c *conn) deliver(ctx context.Context, recvHdrFor func(string) string, msgW
 	// handled without error count as accepted for the mail archive.
 	var archiveAccepted []recipient
 	for _, rcpt := range c.recipients {
-		nerr, nspam := len(deliverErrors), len(spamRejects)
+		nerr := len(deliverErrors)
 		processRecipient(rcpt)
-		if len(deliverErrors) == nerr && len(spamRejects) == nspam && mailArchiveFor(rcpt) != nil {
+		if len(deliverErrors) == nerr && mailArchiveFor(rcpt) != nil {
 			archiveAccepted = append(archiveAccepted, rcpt)
 		}
 	}
@@ -3780,9 +3780,11 @@ func (c *conn) deliver(ctx context.Context, recvHdrFor func(string) string, msgW
 	// Mail archive. The outcome for the regular recipients is known at this point. Per
 	// archive mailbox we store one copy for this transaction: a regular copy if at
 	// least one of its recipients accepted the message, or else a copy marked
-	// archive-only if recipients rejected the message as spam and the archive takes
-	// those. The copy is written by the queue package directly into the archive
-	// account, without analysis, rulesets, Sieve or webhooks for that account.
+	// archive-only if recipients rejected the message as spam and the archive stores
+	// those. An archive-only copy changes nothing for the sender: the recipients
+	// keep their errors. The copy is written by the queue package directly into the
+	// archive account, without analysis, rulesets, Sieve or webhooks for that
+	// account.
 	type archiveKey struct{ account, mailbox string }
 	type archiveCopy struct {
 		accepted []smtp.Path
@@ -3876,22 +3878,13 @@ func (c *conn) deliver(ctx context.Context, recvHdrFor func(string) string, msgW
 		log := c.log.With(slog.String("archiveaccount", k.account), slog.String("archivemailbox", k.mailbox), slog.Bool("archiveonly", archiveOnly))
 		err := queue.ArchiveAdd(ctx, log, k.account, k.mailbox, archiveOnly, fields, prefix, dataFile)
 		if err != nil {
-			// With regular deliveries done, the message is not lost and the sender must
-			// not retry. Without, the spam rejects below become temporary errors.
+			// The outcome for the sender does not depend on the archive: a delivered
+			// message must not be sent again, a rejected one stays rejected.
 			log.Errorx("adding incoming message to mail archive", err)
 			metricDelivery.WithLabelValues("archiveerror", "").Inc()
 		} else if archiveOnly {
-			log.Info("incoming message rejected as spam by all recipients, accepted for mail archive only", slog.Any("reasons", reasons), slog.Any("msgfrom", msgFrom))
+			log.Info("incoming message rejected as spam by all recipients, copy for mail archive only", slog.Any("reasons", reasons), slog.Any("msgfrom", msgFrom))
 			metricDelivery.WithLabelValues("archiveonly", "").Inc()
-		}
-		for _, sr := range ac.spam {
-			if !archiveOnly {
-				// Another recipient of this archive accepted the message. This recipient
-				// keeps its regular rejection.
-				addError(sr.rcpt, sr.err.code, sr.err.secode, sr.err.userError, sr.err.errmsg)
-			} else if err != nil {
-				addError(sr.rcpt, smtp.C451LocalErr, smtp.SeSys3Other0, false, "error processing")
-			}
 		}
 	}
 
