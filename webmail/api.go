@@ -1105,7 +1105,8 @@ func (w Webmail) MessageSubmit(ctx context.Context, m SubmitMessage) {
 		// no qm.Extra from webmail
 		qml[i] = qm
 	}
-	err = queue.Add(ctx, log, reqInfo.Account.Name, dataFile, qml...)
+	sub := queue.Submission{MsgFrom: fromAddr.Address, LoginAddress: reqInfo.LoginAddress, Via: "webmail"}
+	err = queue.AddSubmission(ctx, log, reqInfo.Account.Name, dataFile, sub, qml...)
 	if err != nil {
 		metricSubmission.WithLabelValues("queueerror").Inc()
 	}

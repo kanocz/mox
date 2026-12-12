@@ -1170,6 +1170,38 @@ See https://pkg.go.dev/github.com/mjl-/sconf for details.
 				# until the script is fixed). (optional)
 				FailureMode:
 
+			# Server-side archive of mail for this domain. A copy of each message accepted for
+			# sending with a message From address at this domain, and of each incoming message
+			# for an address or alias at this domain, is written directly into two mailboxes
+			# of a local account. Copies are not delivered over SMTP and the archive account
+			# is not added as recipient. Each copy starts with X-Mox-Archive-* headers that
+			# end at X-Mox-Archive-End. If absent, nothing is archived. (optional)
+			MailArchive:
+
+				# Existing local account that receives the copies. Its JunkFilter,
+				# AutomaticJunkFlags, rulesets and Sieve scripts are not applied to archive
+				# copies.
+				Account:
+
+				# Mailbox for copies of incoming messages, e.g. Incoming. Created at first use.
+				# Must differ from OutgoingMailbox and from the RejectsMailbox of the account.
+				IncomingMailbox:
+
+				# Mailbox for copies of messages accepted for sending (SMTP submission, webmail,
+				# webapi), e.g. Outgoing. One copy per accepted submission, written when the
+				# message is added to the queue. Created at first use.
+				OutgoingMailbox:
+
+				# If set, an incoming message that every recipient at this domain rejected as spam
+				# (content, reputation, DNSBL, iprev or SPF heuristics) is still stored in
+				# IncomingMailbox with keyword archive-only, and those recipients are answered
+				# with success instead of an error. The sender sees a successful delivery while no
+				# regular mailbox holds the message. Other rejections, such as unknown addresses,
+				# DMARC policy, required message authentication, rate limits, Sieve reject and
+				# server errors, are unchanged. If not set, only messages accepted for at least
+				# one recipient are archived. (optional)
+				AcceptSpamForArchive: false
+
 	# Accounts represent mox users, each with a password and email address(es) to
 	# which email can be delivered (possibly at different domains). Each account has
 	# its own on-disk directory holding its messages and index database. An account

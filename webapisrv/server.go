@@ -1033,7 +1033,8 @@ func (s server) Send(ctx context.Context, req webapi.SendRequest) (resp webapi.S
 		}
 		qml[i] = qm
 	}
-	err = queue.Add(ctx, log, acc.Name, dataFile, qml...)
+	sub := queue.Submission{MsgFrom: from.Address, LoginAddress: reqInfo.LoginAddress, Via: "webapi"}
+	err = queue.AddSubmission(ctx, log, acc.Name, dataFile, sub, qml...)
 	if err != nil {
 		metricSubmission.WithLabelValues("queueerror").Inc()
 	}
