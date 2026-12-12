@@ -1832,6 +1832,33 @@ func prepareDynamicConfig(ctx context.Context, log mlog.Log, dynamicPath string,
 		checkRoutes("routes for account", acc.Routes)
 	}
 
+	// Validate mail archives.
+	for d, domain := range c.Domains {
+		ma := domain.MailArchive
+		if ma == nil {
+			continue
+		}
+		addArchiveErrorf := func(format string, args ...any) {
+			addErrorf("domain %s: mail archive: %s", d, fmt.Sprintf(format, args...))
+		}
+		acc, ok := c.Accounts[ma.Account]
+		if !ok {
+			addArchiveErrorf("account %q does not exist", ma.Account)
+		}
+		for _, mb := range []string{ma.IncomingMailbox, ma.OutgoingMailbox} {
+			if name, _, err := config.CheckMailboxName(mb, true); err != nil {
+				addArchiveErrorf("invalid mailbox %q: %v", mb, err)
+			} else if name != mb {
+				addArchiveErrorf("mailbox %q must be written in normalized form %q", mb, name)
+			} else if ok && mb == acc.RejectsMailbox {
+				addArchiveErrorf("mailbox %q is the RejectsMailbox of account %q, from which messages are removed automatically", mb, ma.Account)
+			}
+		}
+		if ma.IncomingMailbox == ma.OutgoingMailbox {
+			addArchiveErrorf("IncomingMailbox and OutgoingMailbox must be different")
+		}
+	}
+
 	// Set DMARC destinations.
 	for d, domain := range c.Domains {
 		addDomainErrorf := func(format string, args ...any) {

@@ -3706,6 +3706,14 @@
 					]
 				},
 				{
+					"Name": "MailArchive",
+					"Docs": "",
+					"Typewords": [
+						"nullable",
+						"MailArchive"
+					]
+				},
+				{
 					"Name": "Domain",
 					"Docs": "",
 					"Typewords": [
@@ -4324,6 +4332,40 @@
 					"Docs": "",
 					"Typewords": [
 						"string"
+					]
+				}
+			]
+		},
+		{
+			"Name": "MailArchive",
+			"Docs": "",
+			"Fields": [
+				{
+					"Name": "Account",
+					"Docs": "",
+					"Typewords": [
+						"string"
+					]
+				},
+				{
+					"Name": "IncomingMailbox",
+					"Docs": "",
+					"Typewords": [
+						"string"
+					]
+				},
+				{
+					"Name": "OutgoingMailbox",
+					"Docs": "",
+					"Typewords": [
+						"string"
+					]
+				},
+				{
+					"Name": "AcceptSpamForArchive",
+					"Docs": "",
+					"Typewords": [
+						"bool"
 					]
 				}
 			]

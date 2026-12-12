@@ -675,6 +675,10 @@ func xbackupctl(ctx context.Context, xctl *ctl) {
 			return nil
 		case "lastknownversion": // Optional file, not yet handled.
 		default:
+			if l[0] == "mailarchive" {
+				// Message files of pending mail archive copies, see queue.ArchiveJob.
+				break
+			}
 			xwarnx("backing up unrecognized file", nil, slog.String("path", p))
 		}
 		backupFile(p)

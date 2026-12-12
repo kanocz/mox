@@ -79,8 +79,8 @@ var (
 
 var jitter = mox.NewPseudoRand()
 
-var DBTypes = []any{Msg{}, HoldRule{}, MsgRetired{}, webapi.Suppression{}, Hook{}, HookRetired{}} // Types stored in DB.
-var DB *bstore.DB                                                                                 // Exported for making backups.
+var DBTypes = []any{Msg{}, HoldRule{}, MsgRetired{}, webapi.Suppression{}, Hook{}, HookRetired{}, ArchiveJob{}} // Types stored in DB.
+var DB *bstore.DB                                                                                               // Exported for making backups.
 
 // Allow requesting delivery starting from up to this interval from time of submission.
 const FutureReleaseIntervalMax = 60 * 24 * time.Hour
@@ -646,6 +646,10 @@ func MakeMsg(sender, recipient smtp.Path, has8bit, smtputf8 bool, size int64, me
 // Add sets derived fields like SenderDomainStr and RecipientDomainStr, and fields
 // related to queueing, such as Queued, NextAttempt.
 func Add(ctx context.Context, log mlog.Log, senderAccount string, msgFile *os.File, qml ...Msg) error {
+	return add(ctx, log, senderAccount, msgFile, nil, qml...)
+}
+
+func add(ctx context.Context, log mlog.Log, senderAccount string, msgFile *os.File, sub *Submission, qml ...Msg) error {
 	if len(qml) == 0 {
 		return fmt.Errorf("must queue at least one message")
 	}
@@ -723,6 +727,21 @@ func Add(ctx context.Context, log mlog.Log, senderAccount string, msgFile *os.Fi
 		}
 	}
 
+	// For a user submission from a domain with a mail archive, register the copy in
+	// this transaction: it exists if and only if the messages are in the queue.
+	var archiveJob *ArchiveJob
+	if sub != nil {
+		archiveJob, err = archiveSubmission(senderAccount, *sub, msgFile, qml)
+		if err != nil {
+			return err
+		}
+		if archiveJob != nil {
+			if err := tx.Insert(archiveJob); err != nil {
+				return fmt.Errorf("adding mail archive job: %v", err)
+			}
+		}
+	}
+
 	var paths []string
 	defer func() {
 		for _, p := range paths {
@@ -754,6 +773,13 @@ func Add(ctx context.Context, log mlog.Log, senderAccount string, msgFile *os.Fi
 		}
 	}
 
+	if archiveJob != nil {
+		if err := archiveLink(log, *archiveJob, msgFile); err != nil {
+			return err
+		}
+		paths = append(paths, archiveJob.path())
+	}
+
 	for _, m := range qml {
 		if m.Hold {
 			if err := metricHoldUpdate(tx); err != nil {
@@ -770,6 +796,11 @@ func Add(ctx context.Context, log mlog.Log, senderAccount string, msgFile *os.Fi
 	paths = nil
 
 	msgqueueKick()
+
+	// Write the copy now. The messages are queued, a failure only delays the copy.
+	if archiveJob != nil {
+		archiveDeliver(log, archiveJob.ID)
+	}
 
 	return nil
 }
@@ -1133,6 +1164,7 @@ func Start(resolver dns.Resolver, done chan struct{}) error {
 
 	go startQueue(resolver, done)
 	go startHookQueue(done)
+	go startArchiveQueue(done)
 
 	go cleanupMsgRetired(done)
 	go cleanupHookRetired(done)

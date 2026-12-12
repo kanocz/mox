@@ -2616,7 +2616,10 @@ func (c *conn) submit(ctx context.Context, recvHdrFor func(string) string, msgWr
 	}
 
 	// todo: it would be good to have a limit on messages (count and total size) a user has in the queue. also/especially with futurerelease. ../rfc/4865:387
-	if err := queue.Add(ctx, c.log, c.account.Name, dataFile, qml...); err != nil && errors.Is(err, queue.ErrFromID) && !genFromID {
+	// A user submission: with a mail archive for the domain of the message From
+	// address, the queue registers one copy for the whole transaction.
+	sub := queue.Submission{MsgFrom: msgFrom, LoginAddress: c.username, Via: "smtp"}
+	if err := queue.AddSubmission(ctx, c.log, c.account.Name, dataFile, sub, qml...); err != nil && errors.Is(err, queue.ErrFromID) && !genFromID {
 		// todo: should we return this error during the "rcpt to" command?
 		// secode is not an exact match, but seems closest.
 		xsmtpServerErrorf(errCodes(smtp.C554TransactionFailed, smtp.SeAddr1SenderSyntax7, err), "bad fromid in smtp mail from address: %s", err)
@@ -3205,6 +3208,16 @@ func (c *conn) deliver(ctx context.Context, recvHdrFor func(string) string, msgW
 		return &r, nil
 	}
 
+	// Rejections as spam that are held back because the mail archive of the recipient
+	// domain may take the message instead (AcceptSpamForArchive). Decided after all
+	// recipients have been processed, see archiveIncoming below.
+	type spamReject struct {
+		rcpt   recipient
+		err    deliverError
+		reason string
+	}
+	var spamRejects []spamReject
+
 	// Either deliver the message, or call addError to register the recipient as failed.
 	// If recipient is an alias, we may be delivering to multiple address/accounts and
 	// we will consider a message delivered if we delivered it to at least one account
@@ -3585,6 +3598,17 @@ func (c *conn) deliver(ctx context.Context, recvHdrFor func(string) string, msgW
 			log.Info("incoming message rejected", slog.String("reason", a0.reason), slog.Any("msgfrom", msgFrom))
 			metricDelivery.WithLabelValues("reject", a0.reason).Inc()
 			c.setSlow(true)
+
+			// If every account behind this recipient rejected the message as spam, the mail
+			// archive may still store it. Other rejections always stay errors.
+			allSpam := true
+			for _, a := range la {
+				allSpam = allSpam && !a.accept && spamReason(a.reason)
+			}
+			if ma := mailArchiveFor(rcpt); allSpam && ma != nil && ma.AcceptSpamForArchive {
+				spamRejects = append(spamRejects, spamReject{rcpt, deliverError{rcpt.Addr, a0.code, a0.secode, a0.userError, a0.errmsg}, a0.reason})
+				return
+			}
 			addError(rcpt, a0.code, a0.secode, a0.userError, a0.errmsg)
 			return
 		}
@@ -3742,9 +3766,133 @@ func (c *conn) deliver(ctx context.Context, recvHdrFor func(string) string, msgW
 		}
 	}
 
-	// For each recipient, do final spam analysis and delivery.
+	// For each recipient, do final spam analysis and delivery. Recipients that were
+	// handled without error count as accepted for the mail archive.
+	var archiveAccepted []recipient
 	for _, rcpt := range c.recipients {
+		nerr, nspam := len(deliverErrors), len(spamRejects)
 		processRecipient(rcpt)
+		if len(deliverErrors) == nerr && len(spamRejects) == nspam && mailArchiveFor(rcpt) != nil {
+			archiveAccepted = append(archiveAccepted, rcpt)
+		}
+	}
+
+	// Mail archive. The outcome for the regular recipients is known at this point. Per
+	// archive mailbox we store one copy for this transaction: a regular copy if at
+	// least one of its recipients accepted the message, or else a copy marked
+	// archive-only if recipients rejected the message as spam and the archive takes
+	// those. The copy is written by the queue package directly into the archive
+	// account, without analysis, rulesets, Sieve or webhooks for that account.
+	type archiveKey struct{ account, mailbox string }
+	type archiveCopy struct {
+		accepted []smtp.Path
+		spam     []spamReject
+	}
+	var archiveKeys []archiveKey
+	archiveCopies := map[archiveKey]*archiveCopy{}
+	archiveCopyFor := func(rcpt recipient) *archiveCopy {
+		ma := mailArchiveFor(rcpt)
+		k := archiveKey{ma.Account, ma.IncomingMailbox}
+		if _, ok := archiveCopies[k]; !ok {
+			archiveKeys = append(archiveKeys, k)
+			archiveCopies[k] = &archiveCopy{}
+		}
+		return archiveCopies[k]
+	}
+	for _, rcpt := range archiveAccepted {
+		ac := archiveCopyFor(rcpt)
+		ac.accepted = append(ac.accepted, rcpt.Addr)
+	}
+	for _, sr := range spamRejects {
+		ac := archiveCopyFor(sr.rcpt)
+		ac.spam = append(ac.spam, sr)
+	}
+	for _, k := range archiveKeys {
+		ac := archiveCopies[k]
+		archiveOnly := len(ac.accepted) == 0
+		rcpts := ac.accepted
+		var reasons []string
+		if archiveOnly {
+			for _, sr := range ac.spam {
+				rcpts = append(rcpts, sr.rcpt.Addr)
+				if !slices.Contains(reasons, sr.reason) {
+					reasons = append(reasons, sr.reason)
+				}
+			}
+		}
+
+		fields := []queue.ArchiveField{{"Direction", "incoming"}}
+		if archiveOnly {
+			fields = append(fields, queue.ArchiveField{"Delivery", "archive-only"}, queue.ArchiveField{"Reason", strings.Join(reasons, ",")})
+		} else {
+			fields = append(fields, queue.ArchiveField{"Delivery", "accepted"})
+		}
+		// "<>" for the null reverse-path of bounces, as in the SMTP command.
+		mailFrom := c.mailFrom.XString(true)
+		if c.mailFrom.IsZero() {
+			mailFrom = "<>"
+		}
+		fields = append(fields, queue.ArchiveField{"Mail-From", mailFrom})
+		var seen []string
+		for _, r := range rcpts {
+			if addr := r.XString(true); !slices.Contains(seen, addr) {
+				seen = append(seen, addr)
+				fields = append(fields, queue.ArchiveField{"Rcpt", addr})
+			}
+		}
+		fields = append(fields,
+			queue.ArchiveField{"Remote-IP", c.remoteIP.String()},
+			queue.ArchiveField{"SPF", string(receivedSPF.Result)},
+		)
+		for _, d := range verifiedDKIMDomains {
+			fields = append(fields, queue.ArchiveField{"DKIM", d})
+		}
+		fromValidated := "no"
+		switch msgFromValidation {
+		case store.ValidationStrict, store.ValidationDMARC, store.ValidationRelaxed:
+			fromValidated = "yes"
+		}
+		fields = append(fields,
+			queue.ArchiveField{"DMARC", string(dmarcResult.Status)},
+			queue.ArchiveField{"IPRev", string(iprevStatus)},
+			queue.ArchiveField{"From-Validated", fromValidated},
+		)
+
+		// Same headers as for a regular delivery, without Delivered-To: that would name
+		// a member of an alias.
+		var recvFor string
+		if len(seen) == 1 {
+			recvFor = rcpts[0].String()
+		}
+		archiveAuthResults := authResults
+		archiveAuthResults.Methods = append(slices.Clone(authResults.Methods), dmarcMethod)
+		prefix := []byte(
+			"Return-Path: <" + c.mailFrom.String() + ">\r\n" +
+				archiveAuthResults.Header() +
+				receivedSPF.Header() +
+				recvHdrFor(recvFor),
+		)
+
+		log := c.log.With(slog.String("archiveaccount", k.account), slog.String("archivemailbox", k.mailbox), slog.Bool("archiveonly", archiveOnly))
+		err := queue.ArchiveAdd(ctx, log, k.account, k.mailbox, archiveOnly, fields, prefix, dataFile)
+		if err != nil {
+			// With regular deliveries done, the message is not lost and the sender must
+			// not retry. Without, the spam rejects below become temporary errors.
+			log.Errorx("adding incoming message to mail archive", err)
+			metricDelivery.WithLabelValues("archiveerror", "").Inc()
+		} else if archiveOnly {
+			log.Info("incoming message rejected as spam by all recipients, accepted for mail archive only", slog.Any("reasons", reasons), slog.Any("msgfrom", msgFrom))
+			metricDelivery.WithLabelValues("archiveonly", "").Inc()
+		}
+		for _, sr := range ac.spam {
+			if !archiveOnly {
+				// Another recipient of this archive accepted the message. This recipient
+				// keeps its regular rejection.
+				addError(sr.rcpt, sr.err.code, sr.err.secode, sr.err.userError, sr.err.errmsg)
+			} else if err != nil {
+				addError(sr.rcpt, smtp.C451LocalErr, smtp.SeSys3Other0, false, "error processing")
+			}
+		}
 	}
 
 	// If all recipients failed to deliver, return an error.
@@ -3836,6 +3984,45 @@ func (c *conn) deliver(ctx context.Context, recvHdrFor func(string) string, msgW
 	c.transactionBad-- // Compensate for early earlier pessimistic increase.
 	c.rset()
 	c.xwritecodeline(smtp.C250Completed, smtp.SeMailbox2Other0, "it is done", nil)
+}
+
+// mailArchiveFor returns the mail archive that gets a copy of messages for an
+// SMTP recipient: the archive of the domain of the address as given in RCPT TO,
+// if mox resolved that address to a local account or alias. Deliveries to the
+// archive account itself and to DMARC/TLS reporting addresses are not archived.
+func mailArchiveFor(rcpt recipient) *config.MailArchive {
+	if rcpt.Account == nil && rcpt.Alias == nil {
+		return nil
+	}
+	dc, ok := mox.Conf.Domain(rcpt.Addr.IPDomain.Domain)
+	if !ok || dc.MailArchive == nil {
+		return nil
+	}
+	if rcpt.Account != nil {
+		d := rcpt.Account.Destination
+		if rcpt.Account.AccountName == dc.MailArchive.Account || d.DMARCReports || d.HostTLSReports || d.DomainTLSReports {
+			return nil
+		}
+	}
+	return dc.MailArchive
+}
+
+// spamReason returns whether the reason of a rejecting analysis is a verdict
+// that the message is spam: junk content, negative reputation, a DNS blocklist,
+// or the SPF/iprev heuristics for senders without reputation. Policy rejections
+// (DMARC, required message authentication), rate limits and errors during
+// analysis are not.
+func spamReason(reason string) bool {
+	switch reason {
+	case reasonJunkContent, reasonJunkContentStrict, reasonDNSBlocklisted, reasonIPrev, reasonSPFPolicy, reasonGiveSubjectpass:
+		return true
+	}
+	// A conclusive junk reputation has the reputation method as reason.
+	switch reputationMethod(reason) {
+	case methodMsgfromFull, methodMsgtoFull, methodMsgfromDomain, methodMsgfromOrgDomain, methodMsgtoDomain, methodMsgtoOrgDomain, methodDKIMSPF, methodIP1, methodIP2, methodIP3:
+		return true
+	}
+	return false
 }
 
 // Return whether msgFrom address is allowed to send a message to alias.

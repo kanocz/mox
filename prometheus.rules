@@ -97,3 +97,11 @@ groups:
     expr: increase(mox_authentication_ratelimited_total[1h]) > 0
     annotations:
       summary: authentication connections/requests were rate limited
+
+  # copies for a domain's MailArchive that could not be written yet, for example
+  # because the archive account is over quota. they are retried until written.
+  - alert: mox-mailarchive-pending
+    expr: mox_mailarchive_pending > 0
+    for: 15m
+    annotations:
+      summary: mail archive copies waiting to be written for 15 minutes
