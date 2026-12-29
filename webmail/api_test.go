@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mjl-/bstore"
-	"github.com/mjl-/sherpa"
+	"xmjl.nl/bstore"
+	"xmjl.nl/sherpa"
 
 	"github.com/mjl-/mox/dns"
 	"github.com/mjl-/mox/mlog"
@@ -45,6 +45,7 @@ func tneedErrorCode(t *testing.T, code string, fn func()) {
 }
 
 func tneedError(t *testing.T, fn func()) {
+	t.Helper()
 	tneedErrorCode(t, "user:error", fn)
 }
 

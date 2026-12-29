@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/mjl-/bstore"
+	"xmjl.nl/bstore"
 )
 
 // Sieve script-related errors. Tested for by managesieveserver to map to
